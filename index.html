@@ -389,7 +389,7 @@ button:disabled{color:var(--ink-soft); opacity:.55; cursor:default}
 <div class="win" id="win" hidden>
   <div class="confetti" id="confetti" aria-hidden="true"></div>
   <div class="win-card" role="dialog" aria-labelledby="winTitle">
-    <h2 class="win-title" id="winTitle">All four suits are home</h2>
+    <h2 class="win-title" id="winTitle">You won!</h2>
     <p class="win-text" id="winText"></p>
     <button id="again" type="button">Play again</button>
   </div>
@@ -435,6 +435,7 @@ button:disabled{color:var(--ink-soft); opacity:.55; cursor:default}
   let pend = null;               // pointer interaction in progress
   let dealNo = 0;                // the deal number: the same number always gives the same cards
   let worker = null, checkToken = null;
+  let finishing = null, justMoved = false;   // the automatic finish, and whether the player just made a move
 
   // Seeded random numbers (mulberry32), so a deal number always shuffles the same way.
   const rngFrom = seed => () => {
@@ -485,6 +486,7 @@ button:disabled{color:var(--ink-soft); opacity:.55; cursor:default}
     }
     S = { stock: deck, waste: [], found: { spades: [], hearts: [], diamonds: [], clubs: [] }, tab, moves: 0 };
     past = []; started = Date.now(); stopAt = 0; winShown = false; justDealt = true;
+    finishing = null; justMoved = false;
     render();
   }
 
@@ -542,11 +544,13 @@ button:disabled{color:var(--ink-soft); opacity:.55; cursor:default}
     if (past.length > 150) past.shift();
     change();
     S.moves++;
+    justMoved = true;
   }
 
   function undo() {
     if (!past.length) return;
     resetCheck();
+    finishing = null; justMoved = false;
     S = JSON.parse(past.pop());
     render();
   }
@@ -583,6 +587,51 @@ button:disabled{color:var(--ink-soft); opacity:.55; cursor:default}
       const t = { to: 'tab', col: c };
       if (legal(src, t)) { commit(() => moveStack(src, t)); return render(); }
     }
+  }
+
+  // ---------- finishing a won game ----------
+
+  // With the stock used up and every card face up, columns only run downwards, so the lowest card left
+  // is always free to go home. The game is won, and the remaining cards can be played automatically.
+  const allOut = () => !S.stock.length && S.waste.length <= 1
+    && S.tab.every(col => col.every(c => c.up)) && SUITS.some(s => S.found[s].length < 13);
+
+  function nextHome() {
+    const srcs = S.tab.map((col, c) => ({ from: 'tab', col: c, idx: col.length - 1 })).filter(x => x.idx >= 0);
+    if (S.waste.length) srcs.push({ from: 'waste' });
+    return srcs.map(src => ({ src, card: stackOf(src)[0] }))
+      .filter(x => legal(x.src, { to: 'found', suit: x.card.s }))
+      .sort((a, b) => a.card.r - b.card.r)[0];
+  }
+
+  // One Undo steps back to before the finish. These cards do not add to the move count or the time.
+  function finishGame() {
+    const token = finishing = {};
+    const calm = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    stopAt = Date.now();
+    let n = 0;
+    const step = () => {
+      if (finishing !== token) return;
+      if (!n) past.push(JSON.stringify(S));
+      const next = nextHome();
+      if (!next) { finishing = null; render(); return; }
+      const { src, card } = next;
+      const el = src.from === 'tab' ? tabEl.children[src.col].lastElementChild : topEl.querySelector('[data-src="waste"]');
+      const a = el.getBoundingClientRect();
+      moveStack(src, { to: 'found', suit: card.s });
+      render();
+      const ms = calm ? 0 : Math.max(90, 230 - n * 8);
+      if (ms) {
+        const home = topEl.querySelector(`.found[data-suit="${card.s}"]`).lastElementChild;
+        const b = home.getBoundingClientRect();
+        home.style.zIndex = 50;
+        home.animate?.([{ transform: `translate(${a.left - b.left}px, ${a.top - b.top}px)` }, { transform: 'none' }],
+          { duration: ms, easing: 'cubic-bezier(.3, .1, .3, 1)' });
+      }
+      n++;
+      setTimeout(step, ms + 15);
+    };
+    setTimeout(step, 450);
   }
 
   // ---------- winnable check ----------
@@ -819,7 +868,7 @@ button:disabled{color:var(--ink-soft); opacity:.55; cursor:default}
     stock.dataset.draw = '1';
     stock.setAttribute('aria-label', 'Stock');
     if (S.stock.length) stock.append(cardEl({ up: false }));
-    else { stock.classList.add('recycle'); stock.innerHTML = RECYCLE; }
+    else if (S.waste.length) { stock.classList.add('recycle'); stock.innerHTML = RECYCLE; }
 
     // waste: the last three turned, fanned, with the top card playable
     const waste = slot('waste');
@@ -840,6 +889,7 @@ button:disabled{color:var(--ink-soft); opacity:.55; cursor:default}
       f.dataset.suit = s;
       const pile = S.found[s];
       if (pile.length) {
+        if (finishing && pile.length > 1) f.append(cardEl(pile[pile.length - 2]));   // stays put while the next card lands
         const el = cardEl(pile[pile.length - 1]);
         el.dataset.src = 'found';
         el.dataset.suit = s;
@@ -872,13 +922,17 @@ button:disabled{color:var(--ink-soft); opacity:.55; cursor:default}
     // status
     const done = SUITS.reduce((n, s) => n + S.found[s].length, 0) === 52;
     if (done && !stopAt) stopAt = Date.now();
-    if (!done) stopAt = 0;
+    if (!done && !finishing) stopAt = 0;
     movesEl.textContent = S.moves;
     undoBtn.disabled = !past.length;
-    if (done && !winShown) {
+    if (done && !finishing && !winShown) {
       winShown = true;
-      winText.textContent = `Solved in ${S.moves} moves, ${fmt(stopAt - started)}.`;
+      const shown = id => $(id).getAttribute('aria-pressed') !== 'false';
+      winText.textContent = [shown('movesToggle') && `${S.moves} moves`, shown('timeToggle') && fmt(stopAt - started)]
+        .filter(Boolean).join(' in ');
+      winText.hidden = !winText.textContent;
       winEl.hidden = false;
+      $('again').focus();
       burst();
     } else if (!done && winShown) {
       winShown = false;
@@ -890,6 +944,10 @@ button:disabled{color:var(--ink-soft); opacity:.55; cursor:default}
       setTimeout(() => boardEl.classList.remove('dealing'), 1000);
     }
     tick();
+    if (justMoved) {
+      justMoved = false;
+      if (!finishing && allOut()) finishGame();
+    }
   }
 
   function fmt(ms) {
@@ -1023,7 +1081,7 @@ button:disabled{color:var(--ink-soft); opacity:.55; cursor:default}
   }
 
   boardEl.addEventListener('pointerdown', e => {
-    if (pend || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    if (pend || finishing || (e.pointerType === 'mouse' && e.button !== 0)) return;
     const el = e.target.closest('[data-src],[data-draw]');
     const src = el && srcFrom(el);
     if (!src) return;
