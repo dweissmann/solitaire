@@ -20,7 +20,7 @@
   --ink:#352c37;
   --ink-soft:#5d505c;
   --rose:#9d3352;
-  --plum:#694678;
+  --plum:#57467c;
   --mauve:#a28a9b;
   --line:#c3b0ba;
   --display:Georgia, "Times New Roman", serif;
@@ -338,7 +338,10 @@ button:disabled{color:var(--ink-soft); opacity:.55; cursor:default}
   color:var(--rose);
   text-wrap:balance;
 }
-.win-card button{margin:0 !important; box-shadow:inset 0 0 0 1px var(--line)}
+.win-card button{margin:0 !important; min-height:46px; padding:4px 26px 0; font-size:16px; color:var(--porcelain); background:var(--rose)}
+@media (hover:hover){
+  .win-card button:hover:not(:disabled){color:var(--porcelain); background:#842843}
+}
 
 @media (prefers-reduced-motion: reduce){
   .confetti{display:none}
@@ -900,7 +903,7 @@ button:disabled{color:var(--ink-soft); opacity:.55; cursor:default}
       winEl.hidden = false;
       $('again').focus();
       burst();
-    } else if (!done && winShown) {
+    } else if (!done) {
       winShown = false;
       winEl.hidden = true;
     }
