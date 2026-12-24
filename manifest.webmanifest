@@ -3,8 +3,8 @@
   "short_name": "Solitaire",
   "start_url": "./",
   "display": "standalone",
-  "background_color": "#f1e9e7",
-  "theme_color": "#f1e9e7",
+  "background_color": "#e1d5d8",
+  "theme_color": "#e1d5d8",
   "icons": [
     {
       "src": "icon-192.png",

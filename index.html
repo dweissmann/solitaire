@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Solitaire</title>
 <meta name="claude:search" content="Solitaire card game in the browser, in porcelain, dusty rose and grey-mauve with a plum blossom motif on the card backs, court cards and background. Turn three from the stock, build piles down from King to Ace in alternating colors, and build each suit up from Ace to King. Every deal can be won. Replay a deal, check whether you can still win from where you are, and show or hide the time and move count. Also known as Klondike or patience.">
-<meta name="theme-color" content="#f1e9e7">
+<meta name="theme-color" content="#e1d5d8">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" href="icon-192.png">
 <link rel="manifest" href="manifest.webmanifest">
@@ -15,8 +15,7 @@
    the plum blossom from mahjong flower tiles, on the backs, the court cards and the
    branch in the background. Hairlines and soft shadows, nothing glossy. */
 :root{
-  --ground:#f1e9e7;
-  --ground-low:#e1d5d8;
+  --ground:#e1d5d8;
   --porcelain:#fffdfb;
   --ink:#352c37;
   --ink-soft:#5d505c;
@@ -26,15 +25,15 @@
   --line:#c3b0ba;
   --display:Georgia, "Times New Roman", serif;
   --ui:"Avenir Next", "Helvetica Neue", sans-serif;
-  --gapk:.14;
-  --up:.31;
-  --down:.13;
-  --cw:clamp(40px, min(calc((100vw - 40px) / 7.9), calc((100vh - 150px) / 6)), 116px);
+  --gapk:.07;
+  --up:.38;
+  --down:.14;
+  --cw:clamp(40px, min(calc((100vw - 40px) / 7.42), calc((100vh - 150px) / 6)), 112px);
   --gap:calc(var(--cw) * var(--gapk));
   color-scheme:light;
 }
 *{box-sizing:border-box}
-html{background:var(--ground-low)}
+html{background:var(--ground)}
 body{
   margin:0;
   min-height:100vh;
@@ -42,7 +41,7 @@ body{
   font-family:var(--ui);
   -webkit-font-smoothing:antialiased;
   overflow-x:hidden;
-  background:linear-gradient(180deg, var(--ground) 0%, var(--ground) 45%, var(--ground-low) 100%) fixed;
+  background:var(--ground);
 }
 .sr-only{
   position:absolute;
@@ -63,7 +62,7 @@ body{
   opacity:.5;
 }
 .branch .wood{fill:currentColor}
-.branch .bloom{fill:#ead3d8; stroke:#c9a5b0; stroke-width:1.2}
+.branch .bloom{fill:#f6e8ea; stroke:#c39aa7; stroke-width:1.2}
 .app{
   position:relative;
   min-height:100vh;
@@ -218,34 +217,34 @@ button:disabled{color:var(--ink-soft); opacity:.55; cursor:default}
 /* corner index: rank and suit side by side, so a covered card still shows both */
 .idx{
   position:absolute;
+  left:calc(var(--cw) * .075);
+  top:calc(var(--cw) * .005);
   z-index:1;
   display:flex;
   align-items:center;
   gap:calc(var(--cw) * .03);
   font-family:var(--display);
   font-weight:700;
-  font-size:calc(var(--cw) * .21);
+  font-size:calc(var(--cw) * .32);
   line-height:1;
   font-variant-numeric:lining-nums;
 }
-.idx.tl{left:calc(var(--cw) * .075); top:calc(var(--cw) * .04)}
-.idx.br{right:calc(var(--cw) * .075); bottom:calc(var(--cw) * .04); transform:rotate(180deg)}
-.idx .mini{width:calc(var(--cw) * .12); height:calc(var(--cw) * .12)}
+.idx .mini{width:calc(var(--cw) * .21); height:calc(var(--cw) * .21)}
 
+/* one large suit mark on each number card */
 .pip{
   position:absolute;
-  width:calc(var(--cw) * .15);
-  height:calc(var(--cw) * .15);
+  left:50%;
+  top:66%;
+  width:calc(var(--cw) * .5);
+  height:calc(var(--cw) * .5);
   transform:translate(-50%, -50%);
 }
-.pip.inv{transform:translate(-50%, -50%) rotate(180deg)}
-.pip.big{width:calc(var(--cw) * .4); height:calc(var(--cw) * .4)}
-.pip.solo:not(.big){display:none}
 
 /* court cards: the letter set in a plum blossom */
 .court{
   position:absolute;
-  inset:0;
+  inset:28% 0 0;
   display:grid;
   place-items:center;
 }
@@ -265,11 +264,10 @@ button:disabled{color:var(--ink-soft); opacity:.55; cursor:default}
   line-height:1;
 }
 
-/* small screens: closer columns, larger corners, one suit mark instead of a field of tiny pips */
+/* small screens: corners a little larger again */
 @media (max-width:640px){
   :root{
-    --gapk:.07;
-    --up:.42;
+    --up:.43;
     --down:.15;
     --cw:min(calc((100vw - 16px) / 7.42), calc((100vh - 150px) / 6));
   }
@@ -279,11 +277,6 @@ button:disabled{color:var(--ink-soft); opacity:.55; cursor:default}
   button{padding:4px 10px 0}
   .idx{font-size:calc(var(--cw) * .38)}
   .idx .mini{width:calc(var(--cw) * .24); height:calc(var(--cw) * .24)}
-  .idx.br{display:none}
-  .pip:not(.solo){display:none}
-  .pip.solo:not(.big),
-  .pip.solo{display:block; width:calc(var(--cw) * .5); height:calc(var(--cw) * .5); top:66% !important}
-  .court{inset:28% 0 0}
 }
 
 /* ---------- motion ---------- */
@@ -311,7 +304,7 @@ button:disabled{color:var(--ink-soft); opacity:.55; cursor:default}
   z-index:80;
   display:grid;
   place-items:center;
-  background:rgba(244,238,236,.82);
+  background:rgba(225,213,216,.84);
 }
 .win[hidden]{display:none}
 .confetti{position:absolute; inset:0; overflow:hidden; pointer-events:none}
@@ -417,20 +410,6 @@ button:disabled{color:var(--ink-soft); opacity:.55; cursor:default}
   const movesEl = $('moves'), timeEl = $('time');
   const undoBtn = $('undo'), replayBtn = $('replay'), checkBtn = $('check');
   const winEl = $('win'), winText = $('winText'), confettiEl = $('confetti');
-
-  // Pip positions as fractions of the card face. Rows below 0.5 are drawn upside down.
-  const L = 0.31, C = 0.5, R = 0.69, T = 0.265, U = 0.422, W = 0.578, B = 0.735, M = 0.5;
-  const PIPS = {
-    2: [[C, T], [C, B]],
-    3: [[C, T], [C, M], [C, B]],
-    4: [[L, T], [R, T], [L, B], [R, B]],
-    5: [[L, T], [R, T], [C, M], [L, B], [R, B]],
-    6: [[L, T], [R, T], [L, M], [R, M], [L, B], [R, B]],
-    7: [[L, T], [R, T], [C, 0.37], [L, M], [R, M], [L, B], [R, B]],
-    8: [[L, T], [R, T], [C, 0.37], [L, M], [R, M], [C, 0.63], [L, B], [R, B]],
-    9: [[L, T], [R, T], [L, U], [R, U], [C, M], [L, W], [R, W], [L, B], [R, B]],
-    10: [[L, T], [R, T], [C, 0.343], [L, U], [R, U], [L, W], [R, W], [C, 0.657], [L, B], [R, B]]
-  };
 
   // State: stock and waste are arrays (top = last); tab is 7 arrays (top = last); found holds one pile per suit.
   let S = null;
@@ -836,23 +815,12 @@ button:disabled{color:var(--ink-soft); opacity:.55; cursor:default}
     return d;
   };
 
-  const PIP_CLASS = y => (y > 0.5 ? 'pip inv' : 'pip');
-
   function faceHTML(c) {
-    const sym = SYM[c.s], label = RANK[c.r];
-    const corner = `<span class="rk">${label}</span><svg class="mini" viewBox="0 0 100 100"><use href="#${sym}"/></svg>`;
-    let mid;
-    if (c.r === 1) {
-      mid = `<svg class="pip big solo" viewBox="0 0 100 100" style="left:50%;top:50%"><use href="#${sym}"/></svg>`;
-    } else if (c.r > 10) {
-      mid = `<div class="court"><svg class="bloom" viewBox="-40 -40 80 80"><use href="#s-bloom" x="-40" y="-40" width="80" height="80"/></svg>`
-        + `<span class="letter">${label}</span></div>`;
-    } else {
-      mid = PIPS[c.r].map(([x, y]) =>
-        `<svg class="${PIP_CLASS(y)}" viewBox="0 0 100 100" style="left:${x * 100}%;top:${y * 100}%"><use href="#${sym}"/></svg>`
-      ).join('') + `<svg class="pip solo" viewBox="0 0 100 100" style="left:50%;top:50%"><use href="#${sym}"/></svg>`;
-    }
-    return `<span class="idx tl">${corner}</span><span class="idx br">${corner}</span>${mid}`;
+    const suit = `<use href="#${SYM[c.s]}"/>`, label = RANK[c.r];
+    const mid = c.r > 10
+      ? `<div class="court"><svg class="bloom" viewBox="-40 -40 80 80"><use href="#s-bloom" x="-40" y="-40" width="80" height="80"/></svg><span class="letter">${label}</span></div>`
+      : `<svg class="pip" viewBox="0 0 100 100">${suit}</svg>`;
+    return `<span class="idx"><span class="rk">${label}</span><svg class="mini" viewBox="0 0 100 100">${suit}</svg></span>${mid}`;
   }
 
   function cardEl(c) {
