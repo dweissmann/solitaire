@@ -1,0 +1,907 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Solitaire</title>
+<meta name="claude:search" content="Solitaire card game in the browser with pink and plum mahjong-style tiles: ivory faces, orchid lacquer backs with a pink lattice, and seal-style court cards on a blush background. Build red and black piles down from King to Ace in alternating colors, and build each suit up from Ace to King on the foundations. Also known as patience.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,600;0,700;1,600;1,700&family=Josefin+Sans:wght@600;700&display=swap" rel="stylesheet">
+<style>
+/* Plan: a blush-and-lilac parlor. Soft pink-to-lavender ground, ivory tiles with
+   orchid rules, rose and plum suits, and orchid lacquer backs. The serif carries the
+   seal letters and the stats; tracked caps run the buttons. */
+:root{
+  --blush:#fff4f9;
+  --pink:#f8d6e8;
+  --lilac:#e3d0f3;
+  --ivory:#fffafd;
+  --plum:#4a2460;
+  --ink-soft:rgba(74,36,96,.72);
+  --rose:#c8326c;
+  --rose-hot:#e5508a;
+  --rose-deep:#8e1f4f;
+  --orchid:#a25ad0;
+  --orchid-soft:#c58ae0;
+  --orchid-deep:#4e2166;
+  --line:#c39ad9;
+  --pearl:#fff0fa;
+  --display:"Cormorant Garamond", Georgia, "Times New Roman", serif;
+  --ui:"Josefin Sans", "Avenir Next Condensed", "Trebuchet MS", sans-serif;
+  --cw:clamp(44px, min(calc((100vw - 40px) / 7.9), calc((100vh - 200px) / 6.4)), 116px);
+  --gap:calc(var(--cw) * .14);
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+html{background:var(--lilac)}
+body{
+  margin:0;
+  min-height:100vh;
+  color:var(--plum);
+  font-family:var(--ui);
+  -webkit-font-smoothing:antialiased;
+  overflow-x:hidden;
+  background-color:var(--lilac);
+  background-image:
+    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='36' height='36'><path d='M18 3 33 18 18 33 3 18Z' fill='none' stroke='%23b77fd0' stroke-opacity='.22' stroke-width='1'/></svg>"),
+    radial-gradient(ellipse 80% 70% at 50% 34%, var(--blush) 0%, var(--pink) 55%, var(--lilac) 100%);
+}
+.sr-only{
+  position:absolute;
+  width:1px;
+  height:1px;
+  overflow:hidden;
+  clip:rect(0 0 0 0);
+  white-space:nowrap;
+}
+.app{
+  min-height:100vh;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  gap:clamp(14px, 2.2vh, 24px);
+  padding:clamp(14px, 2.6vh, 26px) 16px 30px;
+}
+
+/* ---------- header ---------- */
+.bar{
+  width:min(100%, 960px);
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  flex-wrap:wrap;
+  gap:14px 22px;
+}
+.stats{display:flex; gap:clamp(16px, 3vw, 30px)}
+.stat{text-align:center; min-width:58px}
+.stat span{
+  display:block;
+  margin-bottom:5px;
+  font-weight:700;
+  font-size:10px;
+  line-height:1;
+  letter-spacing:.26em;
+  text-transform:uppercase;
+  color:var(--ink-soft);
+}
+.stat b{
+  font-family:var(--display);
+  font-weight:700;
+  font-size:24px;
+  line-height:1;
+  color:var(--plum);
+  font-variant-numeric:tabular-nums;
+}
+.actions{display:flex; gap:10px}
+button{
+  font-family:var(--ui);
+  font-weight:700;
+  font-size:11.5px;
+  line-height:1;
+  letter-spacing:.2em;
+  text-transform:uppercase;
+  color:var(--rose-deep);
+  background:var(--ivory);
+  border:1px solid var(--line);
+  border-radius:999px;
+  padding:12px 20px;
+  box-shadow:0 2px 0 rgba(120,50,140,.18);
+  cursor:pointer;
+  transition:background .2s, color .2s, border-color .2s, transform .15s;
+}
+button:hover:not(:disabled){background:linear-gradient(135deg, var(--rose-hot), var(--orchid)); color:var(--ivory); border-color:transparent}
+button:active:not(:disabled){transform:translateY(1px)}
+button:focus-visible{outline:2px solid var(--orchid); outline-offset:3px}
+button:disabled{opacity:.42; cursor:default; box-shadow:none}
+
+/* ---------- table ---------- */
+.table{
+  width:max-content;
+  display:flex;
+  flex-direction:column;
+  gap:calc(var(--cw) * .3);
+  user-select:none;
+  -webkit-user-select:none;
+}
+.row{
+  display:grid;
+  grid-template-columns:repeat(7, var(--cw));
+  column-gap:var(--gap);
+}
+.row.tableau{align-items:start}
+
+.slot,
+.col{
+  position:relative;
+  width:var(--cw);
+  border-radius:calc(var(--cw) * .095);
+}
+.slot{
+  height:calc(var(--cw) * 1.42);
+  display:grid;
+  place-items:center;
+  outline:1.5px dashed rgba(180,120,210,.6);
+  outline-offset:-1.5px;
+  background:rgba(255,246,252,.5);
+  box-shadow:inset 0 2px 10px rgba(120,50,140,.12);
+}
+.slot.stock{cursor:pointer; color:var(--rose)}
+.slot.recycle svg{
+  width:calc(var(--cw) * .36);
+  height:calc(var(--cw) * .36);
+  fill:none;
+  stroke:currentColor;
+  stroke-width:1.6;
+  stroke-linecap:round;
+  stroke-linejoin:round;
+  opacity:.85;
+}
+.ghost-suit{
+  width:calc(var(--cw) * .42);
+  height:calc(var(--cw) * .42);
+  fill:var(--orchid-soft);
+  opacity:.4;
+}
+.col{height:calc(var(--cw) * 1.42)}
+.col.empty{
+  outline:1.5px dashed rgba(180,120,210,.6);
+  outline-offset:-1.5px;
+  background:rgba(255,246,252,.42);
+  box-shadow:inset 0 2px 10px rgba(120,50,140,.1);
+}
+.ok{box-shadow:0 0 0 2px var(--rose-hot), 0 0 22px 2px rgba(229,80,138,.45) !important}
+
+/* ---------- cards: mahjong-style tiles ---------- */
+.card{
+  position:absolute;
+  left:0;
+  top:0;
+  width:var(--cw);
+  height:calc(var(--cw) * 1.42);
+  border-radius:calc(var(--cw) * .095);
+  touch-action:none;
+}
+.card svg{display:block; fill:currentColor; pointer-events:none}
+
+/* ivory face with a thick lower edge like a real tile */
+.card.face{
+  background:linear-gradient(165deg, #ffffff 0%, var(--ivory) 45%, #f7e6f2 100%);
+  color:var(--plum);
+  box-shadow:
+    0 0 0 1px rgba(120,50,140,.36),
+    inset 0 calc(var(--cw) * .018) 0 rgba(255,255,255,.95),
+    0 calc(var(--cw) * .035) 0 #e0c0da,
+    0 calc(var(--cw) * .075) calc(var(--cw) * .11) rgba(90,40,110,.24);
+  cursor:grab;
+}
+.card.face.red{color:var(--rose)}
+.card.face::before{
+  content:"";
+  position:absolute;
+  inset:calc(var(--cw) * .035);
+  border-radius:calc(var(--cw) * .075);
+  border:1.5px solid rgba(195,154,217,.85);
+  pointer-events:none;
+}
+.card.face::after{
+  content:"";
+  position:absolute;
+  inset:calc(var(--cw) * .06);
+  border-radius:calc(var(--cw) * .05);
+  border:1px solid rgba(229,80,138,.22);
+  pointer-events:none;
+}
+.card.face:hover{
+  box-shadow:
+    0 0 0 2px var(--rose-hot),
+    inset 0 calc(var(--cw) * .018) 0 rgba(255,255,255,.95),
+    0 calc(var(--cw) * .035) 0 #e0c0da,
+    0 calc(var(--cw) * .075) calc(var(--cw) * .11) rgba(90,40,110,.24);
+}
+
+/* orchid lacquer back with a pink lattice inside a pale frame */
+.card.back{
+  background:radial-gradient(circle at 50% 30%, #d88ae8 0%, var(--orchid) 45%, var(--orchid-deep) 100%);
+  box-shadow:
+    0 0 0 1px rgba(60,20,80,.5),
+    inset 0 calc(var(--cw) * .02) 0 rgba(255,225,245,.32),
+    0 calc(var(--cw) * .035) 0 #3c1a52,
+    0 calc(var(--cw) * .075) calc(var(--cw) * .11) rgba(70,30,90,.3);
+  cursor:pointer;
+}
+.card.back::before{
+  content:"";
+  position:absolute;
+  inset:calc(var(--cw) * .075);
+  border-radius:calc(var(--cw) * .06);
+  border:1.5px solid rgba(255,200,230,.9);
+  background-color:rgba(255,220,240,.05);
+  background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='16' height='16'><path d='M8 .5 15.5 8 8 15.5.5 8Z' fill='none' stroke='%23ffc9e6' stroke-opacity='.6' stroke-width='.8'/><circle cx='8' cy='8' r='1.2' fill='%23ffc9e6'/></svg>");
+  background-size:calc(var(--cw) * .17) calc(var(--cw) * .17);
+  pointer-events:none;
+}
+.card.back::after{
+  content:"";
+  position:absolute;
+  left:50%;
+  top:50%;
+  width:calc(var(--cw) * .34);
+  height:calc(var(--cw) * .34);
+  transform:translate(-50%, -50%) rotate(45deg);
+  border-radius:calc(var(--cw) * .05);
+  background:linear-gradient(135deg, #fff6fc 0%, #f5b8dc 50%, #ffe3f3 100%);
+  box-shadow:0 0 0 calc(var(--cw) * .022) var(--orchid-deep), 0 0 0 calc(var(--cw) * .03) #ffc9e6;
+  pointer-events:none;
+}
+
+/* corner indices: rank and suit side by side, so a stacked card shows its index */
+.idx{
+  position:absolute;
+  z-index:1;
+  display:flex;
+  align-items:center;
+  gap:calc(var(--cw) * .015);
+  font-family:var(--display);
+  font-weight:700;
+  font-size:calc(var(--cw) * .2);
+  line-height:1;
+}
+.idx.tl{left:calc(var(--cw) * .075); top:calc(var(--cw) * .05)}
+.idx.br{right:calc(var(--cw) * .075); bottom:calc(var(--cw) * .05); transform:rotate(180deg)}
+.idx .mini{width:calc(var(--cw) * .15); height:calc(var(--cw) * .15)}
+
+/* pips: suit shapes with a fine lilac inlay line */
+.pip{
+  position:absolute;
+  z-index:1;
+  width:calc(var(--cw) * .16);
+  height:calc(var(--cw) * .16);
+  transform:translate(-50%, -50%);
+  stroke:var(--line);
+  stroke-width:4;
+  stroke-linejoin:round;
+}
+.pip.inv{transform:translate(-50%, -50%) rotate(180deg)}
+.pip.big{width:calc(var(--cw) * .46); height:calc(var(--cw) * .46)}
+
+/* court cards: an ivory honor tile with a seal in the middle */
+.court{
+  position:absolute;
+  z-index:1;
+  left:calc(var(--cw) * .15);
+  right:calc(var(--cw) * .15);
+  top:calc(var(--cw) * .26);
+  bottom:calc(var(--cw) * .24);
+  border-radius:calc(var(--cw) * .05);
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  gap:calc(var(--cw) * .03);
+  background:radial-gradient(circle at 50% 42%, #fffafd 0%, #fbe3f1 70%, #f1cde6 100%);
+  box-shadow:
+    inset 0 0 0 1px var(--line),
+    inset 0 0 0 calc(var(--cw) * .025) #fdf1f8,
+    inset 0 0 0 calc(var(--cw) * .03) rgba(195,154,217,.7);
+}
+.court .crown{width:calc(var(--cw) * .2); height:calc(var(--cw) * .13); fill:var(--rose-hot)}
+.seal{
+  width:calc(var(--cw) * .46);
+  height:calc(var(--cw) * .46);
+  border-radius:50%;
+  display:grid;
+  place-items:center;
+  background:radial-gradient(circle at 36% 30%, #ff9bc2 0%, var(--rose) 55%, var(--rose-deep) 100%);
+  box-shadow:0 0 0 calc(var(--cw) * .018) var(--ivory), 0 0 0 calc(var(--cw) * .03) var(--orchid-soft);
+}
+.card.blk .seal{background:radial-gradient(circle at 36% 30%, #d9a6f0 0%, var(--orchid) 55%, var(--orchid-deep) 100%)}
+.seal .letter{
+  font-family:var(--display);
+  font-weight:700;
+  font-size:calc(var(--cw) * .3);
+  line-height:1;
+  color:#fff8fc;
+  text-shadow:0 1px 0 rgba(60,20,70,.25);
+}
+.court .csuit{width:calc(var(--cw) * .12); height:calc(var(--cw) * .12); fill:var(--plum)}
+.card.red .court .csuit{fill:var(--rose)}
+
+/* selection and motion */
+.card.lifted{opacity:0}
+.ghost{
+  position:fixed;
+  left:0;
+  top:0;
+  width:0;
+  height:0;
+  z-index:60;
+  pointer-events:none;
+  transform:rotate(1.2deg);
+  transform-origin:0 0;
+}
+.ghost .card{box-shadow:0 0 0 1px rgba(60,20,80,.38), 0 calc(var(--cw) * .06) calc(var(--cw) * .14) rgba(70,30,90,.42)}
+@keyframes deal{
+  from{opacity:0; transform:translateY(-26px)}
+  to{opacity:1; transform:none}
+}
+.table.dealing .card{animation:deal .42s cubic-bezier(.2, .7, .3, 1) both}
+
+.hint{
+  margin:0;
+  max-width:60ch;
+  text-align:center;
+  font-weight:600;
+  font-size:12px;
+  line-height:1.5;
+  letter-spacing:.06em;
+  color:var(--ink-soft);
+}
+
+/* ---------- win ---------- */
+.win{
+  position:fixed;
+  inset:0;
+  z-index:80;
+  display:grid;
+  place-items:center;
+  background:rgba(252,236,246,.76);
+  backdrop-filter:blur(3px);
+}
+.win[hidden]{display:none}
+.confetti{position:absolute; inset:0; overflow:hidden; pointer-events:none}
+.confetti i{
+  position:absolute;
+  top:-20px;
+  width:9px;
+  height:14px;
+  border-radius:2px;
+  animation:fall 2.6s cubic-bezier(.2, .5, .6, 1) forwards;
+}
+@keyframes fall{
+  to{transform:translate(var(--x), 110vh) rotate(640deg)}
+}
+.win-card{
+  position:relative;
+  min-width:min(360px, 88vw);
+  padding:36px 40px 32px;
+  text-align:center;
+  color:var(--plum);
+  border-radius:18px;
+  border:1px solid var(--line);
+  background:linear-gradient(170deg, #fffafd, #f5dcef);
+  box-shadow:0 30px 70px rgba(90,40,110,.28);
+}
+.win-kicker{
+  margin:0;
+  font-weight:700;
+  font-size:11px;
+  letter-spacing:.3em;
+  text-transform:uppercase;
+  color:var(--rose);
+}
+.win-title{
+  margin:8px 0 6px;
+  font-family:var(--display);
+  font-style:italic;
+  font-weight:700;
+  font-size:44px;
+  line-height:1.05;
+  color:var(--orchid-deep);
+}
+.win-text{margin:0 0 22px; font-weight:600; font-size:14px; letter-spacing:.04em; color:var(--ink-soft)}
+.win-card button{background:linear-gradient(135deg, var(--rose-hot), var(--orchid)); border-color:transparent; color:var(--ivory)}
+
+@media (prefers-reduced-motion: reduce){
+  .confetti{display:none}
+  .table.dealing .card{animation:none}
+}
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="s-spade" viewBox="0 0 100 100"><path d="M50 4C72 24 96 42 96 62C96 78 84 88 70 88C60 88 53 82 52 76L58 94H42L48 76C47 82 40 88 30 88C16 88 4 78 4 62C4 42 28 24 50 4Z"/></symbol>
+    <symbol id="s-heart" viewBox="0 0 100 100"><path d="M50 88C20 65 4 48 4 30C4 14 16 4 30 4C40 4 47 10 50 18C53 10 60 4 70 4C84 4 96 14 96 30C96 48 80 65 50 88Z"/></symbol>
+    <symbol id="s-diamond" viewBox="0 0 100 100"><path d="M50 2Q58 42 98 50Q58 58 50 98Q42 58 2 50Q42 42 50 2Z"/></symbol>
+    <symbol id="s-club" viewBox="0 0 100 100"><circle cx="50" cy="30" r="22"/><circle cx="28" cy="60" r="22"/><circle cx="72" cy="60" r="22"/><path d="M45 52h10l9 42H36z"/></symbol>
+    <symbol id="s-crown" viewBox="0 0 24 16"><path d="M1.5 15 3 3.5 8.2 8.6 12 1 15.8 8.6 21 3.5 22.5 15Z"/></symbol>
+  </defs>
+</svg>
+
+<main class="app">
+  <h1 class="sr-only">Solitaire</h1>
+  <header class="bar">
+    <div class="stats">
+      <div class="stat"><span>Moves</span><b id="moves">0</b></div>
+      <div class="stat"><span>Time</span><b id="time">0:00</b></div>
+    </div>
+    <div class="actions">
+      <button id="undo" type="button">Undo</button>
+      <button id="new" type="button">New game</button>
+    </div>
+  </header>
+
+  <section class="table" id="board" aria-label="Solitaire table">
+    <div class="row top" id="top"></div>
+    <div class="row tableau" id="tableau"></div>
+  </section>
+
+  <p class="hint">Drag cards to move them. Tap a card to send it home or to a fitting pile.</p>
+</main>
+
+<div class="win" id="win" hidden>
+  <div class="confetti" id="confetti" aria-hidden="true"></div>
+  <div class="win-card" role="dialog" aria-labelledby="winTitle">
+    <p class="win-kicker">Game won</p>
+    <h2 class="win-title" id="winTitle">All four suits are home</h2>
+    <p class="win-text" id="winText"></p>
+    <button id="again" type="button">Play again</button>
+  </div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  const SUITS = ['spades', 'hearts', 'diamonds', 'clubs'];
+  const SYM = { spades: 's-spade', hearts: 's-heart', diamonds: 's-diamond', clubs: 's-club' };
+  const RANK = ['', 'A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
+  const DOWN = 0.15, UP = 0.3;                       // stack offsets, in card widths
+  const RECYCLE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M19.5 4.5v4h-4"/></svg>';
+  const isRed = s => s === 'hearts' || s === 'diamonds';
+  const $ = id => document.getElementById(id);
+
+  const boardEl = $('board'), topEl = $('top'), tabEl = $('tableau');
+  const movesEl = $('moves'), timeEl = $('time'), undoBtn = $('undo');
+  const winEl = $('win'), winText = $('winText'), confettiEl = $('confetti');
+
+  // Pip positions as fractions of the card face. Rows below 0.5 are drawn upside down.
+  const L = 0.3, C = 0.5, R = 0.7, T = 0.24, U = 0.4, W = 0.6, B = 0.76, M = 0.5;
+  const PIPS = {
+    2: [[C, T], [C, B]],
+    3: [[C, T], [C, M], [C, B]],
+    4: [[L, T], [R, T], [L, B], [R, B]],
+    5: [[L, T], [R, T], [C, M], [L, B], [R, B]],
+    6: [[L, T], [R, T], [L, M], [R, M], [L, B], [R, B]],
+    7: [[L, T], [R, T], [C, 0.37], [L, M], [R, M], [L, B], [R, B]],
+    8: [[L, T], [R, T], [C, 0.37], [L, M], [R, M], [C, 0.63], [L, B], [R, B]],
+    9: [[L, T], [R, T], [L, U], [R, U], [C, M], [L, W], [R, W], [L, B], [R, B]],
+    10: [[L, T], [R, T], [C, 0.32], [L, U], [R, U], [L, W], [R, W], [C, 0.68], [L, B], [R, B]]
+  };
+
+  // State: stock and waste are arrays (top = last); tab is 7 arrays (top = last); found holds one pile per suit.
+  let S = null;
+  let past = [];                 // undo snapshots, as JSON strings of S
+  let started = 0, stopAt = 0, winShown = false, justDealt = false;
+  let pend = null;               // pointer interaction in progress
+
+  const newDeck = () => {
+    const d = [];
+    for (const s of SUITS) for (let r = 1; r <= 13; r++) d.push({ s, r, up: false });
+    for (let i = d.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [d[i], d[j]] = [d[j], d[i]];
+    }
+    return d;
+  };
+
+  function newGame() {
+    const deck = newDeck(), tab = [];
+    for (let c = 0; c < 7; c++) {
+      const col = deck.splice(0, c + 1);
+      col.forEach(cd => { cd.up = false; });
+      col[col.length - 1].up = true;
+      tab.push(col);
+    }
+    S = { stock: deck, waste: [], found: { spades: [], hearts: [], diamonds: [], clubs: [] }, tab, moves: 0 };
+    past = []; started = Date.now(); stopAt = 0; winShown = false; justDealt = true;
+    render();
+  }
+
+  const countCards = st => st.stock.length + st.waste.length
+    + st.tab.reduce((n, c) => n + c.length, 0)
+    + SUITS.reduce((n, s) => n + st.found[s].length, 0);
+
+  // ---------- rules ----------
+
+  // The cards a source would pick up, or null if that move is not possible.
+  function stackOf(src) {
+    if (src.from === 'waste') return S.waste.length ? [S.waste[S.waste.length - 1]] : null;
+    if (src.from === 'found') { const p = S.found[src.suit]; return p.length ? [p[p.length - 1]] : null; }
+    const col = S.tab[src.col];
+    if (!col || !col[src.idx] || !col[src.idx].up) return null;
+    for (let i = src.idx; i < col.length - 1; i++) {
+      const a = col[i], b = col[i + 1];
+      if (!b.up || a.r !== b.r + 1 || isRed(a.s) === isRed(b.s)) return null;
+    }
+    return col.slice(src.idx);
+  }
+
+  function legal(src, t) {
+    const st = stackOf(src);
+    if (!st) return false;
+    const first = st[0];
+    if (t.to === 'tab') {
+      if (src.from === 'tab' && src.col === t.col) return false;
+      const col = S.tab[t.col];
+      if (!col.length) return first.r === 13 && !(src.from === 'tab' && src.idx === 0);
+      const top = col[col.length - 1];
+      return top.up && top.r === first.r + 1 && isRed(top.s) !== isRed(first.s);
+    }
+    if (st.length !== 1 || first.s !== t.suit) return false;
+    const pile = S.found[t.suit];
+    return pile.length ? first.r === pile[pile.length - 1].r + 1 : first.r === 1;
+  }
+
+  function moveStack(src, t) {
+    let moved;
+    if (src.from === 'waste') moved = S.waste.splice(S.waste.length - 1, 1);
+    else if (src.from === 'found') moved = S.found[src.suit].splice(-1, 1);
+    else moved = S.tab[src.col].splice(src.idx);
+    if (t.to === 'tab') S.tab[t.col].push(...moved);
+    else S.found[t.suit].push(...moved);
+    if (src.from === 'tab') {
+      const col = S.tab[src.col];
+      if (col.length) col[col.length - 1].up = true;
+    }
+  }
+
+  function commit(change) {
+    past.push(JSON.stringify(S));
+    if (past.length > 150) past.shift();
+    change();
+    S.moves++;
+  }
+
+  function undo() {
+    if (!past.length) return;
+    S = JSON.parse(past.pop());
+    render();
+  }
+
+  // Turn three from the stock; when the stock runs out, the waste goes back face down.
+  function drawCards() {
+    if (S.stock.length) {
+      commit(() => {
+        for (let k = 0; k < 3 && S.stock.length; k++) {
+          const c = S.stock.pop();
+          c.up = true;
+          S.waste.push(c);
+        }
+      });
+    } else if (S.waste.length) {
+      commit(() => {
+        while (S.waste.length) {
+          const c = S.waste.pop();
+          c.up = false;
+          S.stock.push(c);
+        }
+      });
+    } else return;
+    render();
+  }
+
+  // A tap: foundation first, then the first pile that takes the card or run.
+  function autoMove(src) {
+    const st = stackOf(src);
+    if (!st) return;
+    const f = { to: 'found', suit: st[0].s };
+    if (st.length === 1 && legal(src, f)) { commit(() => moveStack(src, f)); return render(); }
+    for (let c = 0; c < 7; c++) {
+      const t = { to: 'tab', col: c };
+      if (legal(src, t)) { commit(() => moveStack(src, t)); return render(); }
+    }
+  }
+
+  // ---------- drawing ----------
+
+  const slot = kind => {
+    const d = document.createElement('div');
+    d.className = 'slot ' + kind;
+    return d;
+  };
+
+  const PIP_CLASS = y => (y > 0.5 ? 'pip inv' : 'pip');
+
+  function faceHTML(c) {
+    const sym = SYM[c.s], label = RANK[c.r];
+    const corner = `<span class="rk">${label}</span><svg class="mini" viewBox="0 0 100 100"><use href="#${sym}"/></svg>`;
+    let mid;
+    if (c.r === 1) {
+      mid = `<svg class="pip big" viewBox="0 0 100 100" style="left:50%;top:50%"><use href="#${sym}"/></svg>`;
+    } else if (c.r > 10) {
+      mid = `<div class="court"><svg class="crown" viewBox="0 0 24 16"><use href="#s-crown"/></svg>`
+        + `<div class="seal"><span class="letter">${label}</span></div>`
+        + `<svg class="csuit" viewBox="0 0 100 100"><use href="#${sym}"/></svg></div>`;
+    } else {
+      mid = PIPS[c.r].map(([x, y]) =>
+        `<svg class="${PIP_CLASS(y)}" viewBox="0 0 100 100" style="left:${x * 100}%;top:${y * 100}%"><use href="#${sym}"/></svg>`
+      ).join('');
+    }
+    return `<span class="idx tl">${corner}</span><span class="idx br">${corner}</span>${mid}`;
+  }
+
+  function cardEl(c) {
+    const el = document.createElement('div');
+    if (!c.up) { el.className = 'card back'; return el; }
+    el.className = 'card face ' + (isRed(c.s) ? 'red' : 'blk');
+    el.innerHTML = faceHTML(c);
+    return el;
+  }
+
+  function render() {
+    topEl.textContent = '';
+    tabEl.textContent = '';
+
+    // stock
+    const stock = slot('stock');
+    stock.dataset.draw = '1';
+    stock.setAttribute('aria-label', 'Stock');
+    if (S.stock.length) stock.append(cardEl({ up: false }));
+    else { stock.classList.add('recycle'); stock.innerHTML = RECYCLE; }
+
+    // waste: the last three turned, fanned, with the top card playable
+    const waste = slot('waste');
+    const shown = Math.min(3, S.waste.length);
+    for (let k = 0; k < shown; k++) {
+      const i = S.waste.length - shown + k;
+      const el = cardEl(S.waste[i]);
+      el.style.left = `calc(var(--cw) * ${(k * 0.22).toFixed(2)})`;
+      if (i === S.waste.length - 1) el.dataset.src = 'waste';
+      waste.append(el);
+    }
+    topEl.append(stock, waste, document.createElement('div'));
+
+    // foundations
+    for (const s of SUITS) {
+      const f = slot('found');
+      f.dataset.drop = 'found';
+      f.dataset.suit = s;
+      const pile = S.found[s];
+      if (pile.length) {
+        const el = cardEl(pile[pile.length - 1]);
+        el.dataset.src = 'found';
+        el.dataset.suit = s;
+        f.append(el);
+      } else {
+        f.innerHTML = `<svg class="ghost-suit" viewBox="0 0 100 100"><use href="#${SYM[s]}"/></svg>`;
+      }
+      topEl.append(f);
+    }
+
+    // tableau
+    S.tab.forEach((col, c) => {
+      const colEl = document.createElement('div');
+      colEl.className = 'col' + (col.length ? '' : ' empty');
+      colEl.dataset.drop = 'tab';
+      colEl.dataset.col = c;
+      let y = 0, last = 0;
+      col.forEach((card, i) => {
+        const el = cardEl(card);
+        el.style.top = `calc(var(--cw) * ${y.toFixed(3)})`;
+        if (card.up) { el.dataset.src = 'tab'; el.dataset.col = c; el.dataset.pos = i; }
+        colEl.append(el);
+        last = y;
+        y += card.up ? UP : DOWN;
+      });
+      colEl.style.height = `calc(var(--cw) * ${(col.length ? last + 1.42 : 1.42).toFixed(3)})`;
+      tabEl.append(colEl);
+    });
+
+    // status
+    const done = SUITS.reduce((n, s) => n + S.found[s].length, 0) === 52;
+    if (done && !stopAt) stopAt = Date.now();
+    if (!done) stopAt = 0;
+    movesEl.textContent = S.moves;
+    undoBtn.disabled = !past.length;
+    if (done && !winShown) {
+      winShown = true;
+      winText.textContent = `Solved in ${S.moves} moves, ${fmt(stopAt - started)}.`;
+      winEl.hidden = false;
+      burst();
+    } else if (!done && winShown) {
+      winShown = false;
+      winEl.hidden = true;
+    }
+    if (justDealt) {
+      justDealt = false;
+      boardEl.classList.add('dealing');
+      setTimeout(() => boardEl.classList.remove('dealing'), 1000);
+    }
+    tick();
+  }
+
+  function fmt(ms) {
+    const s = Math.max(0, Math.floor(ms / 1000));
+    return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+  }
+
+  function tick() {
+    if (started) timeEl.textContent = fmt((stopAt || Date.now()) - started);
+  }
+  setInterval(tick, 500);
+
+  function burst() {
+    confettiEl.textContent = '';
+    const colors = ['#e5508a', '#a25ad0', '#fffafd', '#f8b6d6', '#c58ae0'];
+    for (let i = 0; i < 110; i++) {
+      const p = document.createElement('i');
+      p.style.left = (Math.random() * 100) + '%';
+      p.style.background = colors[i % colors.length];
+      p.style.animationDelay = (Math.random() * 0.8) + 's';
+      p.style.animationDuration = (2.2 + Math.random() * 1.8) + 's';
+      p.style.setProperty('--x', (Math.random() * 200 - 100) + 'px');
+      confettiEl.append(p);
+    }
+  }
+
+  // ---------- pointer: drag, or tap ----------
+
+  function srcFrom(el) {
+    const d = el.dataset;
+    if (d.draw) return { draw: true };
+    if (d.src === 'waste') return { from: 'waste' };
+    if (d.src === 'found') return { from: 'found', suit: d.suit };
+    if (d.src === 'tab') return { from: 'tab', col: +d.col, idx: +d.pos };
+    return null;
+  }
+
+  function targetAt(x, y) {
+    const under = document.elementFromPoint(x, y);
+    const z = under && under.closest('[data-drop]');
+    if (!z) return null;
+    return z.dataset.drop === 'tab'
+      ? { el: z, to: 'tab', col: +z.dataset.col }
+      : { el: z, to: 'found', suit: z.dataset.suit };
+  }
+
+  function mark(x, y) {
+    const t = targetAt(x, y);
+    const hit = t && legal(pend.src, t) ? t.el : null;
+    if (pend.hot && pend.hot !== hit) pend.hot.classList.remove('ok');
+    if (hit) hit.classList.add('ok');
+    pend.hot = hit;
+  }
+
+  function liftCards() {
+    const src = pend.src;
+    const els = src.from === 'tab'
+      ? [...tabEl.querySelectorAll(`[data-src="tab"][data-col="${src.col}"]`)].filter(x => +x.dataset.pos >= src.idx)
+      : [pend.el];
+    const base = els[0].getBoundingClientRect();
+    const g = document.createElement('div');
+    g.className = 'ghost';
+    for (const el of els) {
+      const r = el.getBoundingClientRect();
+      const c = el.cloneNode(true);
+      c.style.left = (r.left - base.left) + 'px';
+      c.style.top = (r.top - base.top) + 'px';
+      g.append(c);
+      el.classList.add('lifted');
+    }
+    pend.offX = pend.x - base.left;
+    pend.offY = pend.y - base.top;
+    pend.origin = { left: base.left, top: base.top };
+    pend.els = els;
+    pend.ghost = g;
+    document.body.append(g);
+  }
+
+  function finish() {
+    pend = null;
+    window.removeEventListener('pointermove', onMove);
+    window.removeEventListener('pointerup', onUp);
+    window.removeEventListener('pointercancel', onCancel);
+  }
+
+  function onMove(e) {
+    if (!pend) return;
+    if (!pend.ghost) {
+      if (pend.src.draw || Math.hypot(e.clientX - pend.x, e.clientY - pend.y) < 6) return;
+      liftCards();
+    }
+    pend.ghost.style.left = (e.clientX - pend.offX) + 'px';
+    pend.ghost.style.top = (e.clientY - pend.offY) + 'px';
+    mark(e.clientX, e.clientY);
+  }
+
+  function onUp(e) {
+    const p = pend;
+    finish();
+    if (!p) return;
+    if (!p.ghost) {                       // a tap, not a drag
+      if (p.src.draw) drawCards();
+      else if (p.src.from !== 'found') autoMove(p.src);
+      return;
+    }
+    if (p.hot) p.hot.classList.remove('ok');
+    const t = targetAt(e.clientX, e.clientY);
+    if (t && legal(p.src, t)) {
+      commit(() => moveStack(p.src, t));
+      p.ghost.remove();
+      render();
+      return;
+    }
+    const g = p.ghost;                    // not a legal place: glide back
+    g.style.transition = 'left .18s ease, top .18s ease';
+    g.style.left = p.origin.left + 'px';
+    g.style.top = p.origin.top + 'px';
+    setTimeout(() => {
+      g.remove();
+      p.els.forEach(el => el.classList.remove('lifted'));
+    }, 190);
+  }
+
+  function onCancel() {
+    const p = pend;
+    finish();
+    if (p && p.ghost) {
+      p.ghost.remove();
+      p.els.forEach(el => el.classList.remove('lifted'));
+    }
+  }
+
+  boardEl.addEventListener('pointerdown', e => {
+    if (pend || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    const el = e.target.closest('[data-src],[data-draw]');
+    const src = el && srcFrom(el);
+    if (!src) return;
+    e.preventDefault();
+    pend = { src, el, x: e.clientX, y: e.clientY, ghost: null, els: [], hot: null };
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onCancel);
+  });
+
+  undoBtn.addEventListener('click', undo);
+  $('new').addEventListener('click', newGame);
+  $('again').addEventListener('click', newGame);
+  window.addEventListener('keydown', e => {
+    if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z') {
+      e.preventDefault();
+      undo();
+    }
+  });
+
+  // ---------- start, keeping the game across a republish ----------
+
+  const boot = d => {
+    if (d && d.S && d.S.tab && d.S.found && countCards(d.S) === 52) {
+      S = d.S;
+      started = d.started || Date.now();
+      past = Array.isArray(d.past) ? d.past : [];
+      stopAt = 0; winShown = false;
+      render();
+    } else {
+      newGame();
+    }
+  };
+  window.claude?.hot?.snapshot?.(() => ({ S, started, past }));
+  if (window.claude?.hot?.ready) window.claude.hot.ready(boot);
+  else boot(window.claude?.hot?.data ?? {});
+})();
+</script>
+</body>
+</html>
