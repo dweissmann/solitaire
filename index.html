@@ -5,26 +5,22 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Solitaire</title>
 <meta name="claude:search" content="Solitaire card game in the browser, in porcelain, dusty rose and grey-mauve with a plum blossom motif on the card backs, court cards and background. Turn three from the stock, build piles down from King to Ace in alternating colors, and build each suit up from Ace to King. Every deal can be won. Replay a deal, check whether you can still win from where you are, and show or hide the time and move count. Also known as Klondike or patience.">
-<meta name="theme-color" content="#f4eeec">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,600;1,600&family=Josefin+Sans:wght@400&display=swap" rel="stylesheet">
+<meta name="theme-color" content="#f1e9e7">
 <style>
 /* Plan: a quiet tea room. Warm porcelain ground, dusty rose and grey-mauve, one motif:
    the plum blossom from mahjong flower tiles, on the backs, the court cards and the
    branch in the background. Hairlines and soft shadows, nothing glossy. */
 :root{
-  --ground:#f4eeec;
-  --ground-low:#e8dfe0;
+  --ground:#f1e9e7;
+  --ground-low:#e1d5d8;
   --porcelain:#fffdfb;
-  --ink:#463d46;
-  --ink-soft:#6f626d;
-  --rose:#a84c66;
-  --mauve:#b5a1af;
-  --mauve-low:#a28d9c;
-  --line:#d9cbd1;
-  --display:"Cormorant Garamond", Georgia, "Times New Roman", serif;
-  --ui:"Josefin Sans", "Avenir Next", "Helvetica Neue", sans-serif;
+  --ink:#352c37;
+  --ink-soft:#5d505c;
+  --rose:#9d3352;
+  --mauve:#a28a9b;
+  --line:#c3b0ba;
+  --display:Georgia, "Times New Roman", serif;
+  --ui:"Avenir Next", "Helvetica Neue", sans-serif;
   --gapk:.14;
   --up:.31;
   --down:.13;
@@ -87,7 +83,7 @@ button{
   min-height:40px;
   padding:4px 12px 0;
   font-family:var(--ui);
-  font-weight:400;
+  font-weight:500;
   font-size:15px;
   line-height:1;
   color:var(--ink);
@@ -111,7 +107,7 @@ button:disabled{color:var(--ink-soft); opacity:.55; cursor:default}
   margin-left:7px;
   min-width:2.1em;
   text-align:left;
-  font-weight:400;
+  font-weight:500;
   color:var(--ink);
   font-variant-numeric:tabular-nums;
 }
@@ -180,7 +176,7 @@ button:disabled{color:var(--ink-soft); opacity:.55; cursor:default}
   background:var(--porcelain);
   color:var(--ink);
   box-shadow:
-    0 0 0 1px rgba(120,96,110,.24),
+    0 0 0 1px rgba(100,76,92,.38),
     0 calc(var(--cw) * .02) calc(var(--cw) * .06) rgba(80,60,72,.13);
   cursor:grab;
 }
@@ -221,7 +217,7 @@ button:disabled{color:var(--ink-soft); opacity:.55; cursor:default}
   align-items:center;
   gap:calc(var(--cw) * .03);
   font-family:var(--display);
-  font-weight:600;
+  font-weight:700;
   font-size:calc(var(--cw) * .21);
   line-height:1;
   font-variant-numeric:lining-nums;
@@ -258,7 +254,7 @@ button:disabled{color:var(--ink-soft); opacity:.55; cursor:default}
 .court .letter{
   font-family:var(--display);
   font-style:italic;
-  font-weight:600;
+  font-weight:700;
   font-size:calc(var(--cw) * .46);
   line-height:1;
 }
@@ -337,7 +333,7 @@ button:disabled{color:var(--ink-soft); opacity:.55; cursor:default}
   margin:0 0 8px;
   font-family:var(--display);
   font-style:italic;
-  font-weight:600;
+  font-weight:700;
   font-size:38px;
   line-height:1.05;
   color:var(--rose);
