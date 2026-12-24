@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Solitaire</title>
-<meta name="claude:search" content="Solitaire card game in the browser, in porcelain, dusty rose and grey-mauve with a plum blossom motif on the card backs, court cards and background. Turn three from the stock, build piles down from King to Ace in alternating colors, and build each suit up from Ace to King. Replay a deal, check whether it can be won, and show or hide the time and move count. Also known as Klondike or patience.">
+<meta name="claude:search" content="Solitaire card game in the browser, in porcelain, dusty rose and grey-mauve with a plum blossom motif on the card backs, court cards and background. Turn three from the stock, build piles down from King to Ace in alternating colors, and build each suit up from Ace to King. Every deal can be won. Replay a deal, check whether you can still win from where you are, and show or hide the time and move count. Also known as Klondike or patience.">
 <meta name="theme-color" content="#f4eeec">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -457,10 +457,27 @@ button:disabled{color:var(--ink-soft); opacity:.55; cursor:default}
     return d;
   };
 
-  // A new game with a fresh deal number, or the same deal again when a number is given.
+  // Deal numbers that can be won, four base-36 characters each. For every one, a full winning game was
+  // found and played out by the rules below, so changing newDeck() or the rules means checking them again.
+  const DEALS = '25746fk1cv3dapt7cv3paq0f4ags257y8kpm257b257z25e0apzy4abo6fn7cv2mcv1b4ai8258e4ac6cv0g25at8kpn25araptrapvm4ah04abu8kr54ade4ah2apzf259k8kozcv0n4ai64ael259m8kr46fmv6fln256icv368koa6fm9cv0p6fk68ko74afi4adj25as25a5257c6flc25da4aen6fjw258kapygcv0s4ahdcv0j8ksv258h258b4agjapugcv39apzz8kr8cuz525ci259l259b6fiaaq0j258napuuapww4ad8257t4ag2cv298kpdapwe8koy4ahr4abzapzsapu425728kor25csaptd4agp6fky6fhkapta4afqcv3aapzaapzwcuz625c56fkxapuv25bg8kn98ksncv146fjlcv28255x8kqf6fmw6flsapy725c34ae38knicuzf6fle8kqu8kqc4ae04afz4afb6fih8knr6fmk8ksmapua6fi425dw6fm2cv232576apvz4af6apxw4abp4aby6fi6apx5apxc25d74ae1apv84adq25b86fjt8krz6fk225a64af225cgapum8kp6apvb6fi98kq2cuzi4ac4apt4258r4aew4adh4ago8kqo25dhcuzd25aw6fm5256wcv224abrapvlcv328ksx258oapyt25bzaq0k4aht8ko34af04acu256z8ksw4aer6fhn4afycv2h256t6fi0cuyp259e4acm8ko6apt98kob4ag14ahl25bb4aeecv2jcuzq4aihapz4cv3325e34aescv3c8kq66finapzj6fkq25686fic25a4aq0h8kt0apwh8kqkaptucuzbapzo4ai58knncv3f256v8knpaq004ady8koo256r4afp258w4acacv1n6flh259gcv0hcv2p6fi1apw225696fkt4adn25dq4ac76flx6fj38ko58kr925ac257j6fmrapzqapxb6fk9256eapw9aq08257fapsz8ksr6fi58kq525d1cuzp256scv13258c256acv3n4acg25a84adw8kqw6fhhaput6fm125ay8knbapv4apzi6fjbaptn6flj8knd6fn88kqxcv026fii6fmt25bw6fksapxl4aclapu36fivcv1o8ktbcuzw25734ag5257xapxa8kop8kt6258g257i8ksa4afv4aeqcv3tcv2d255y259qapv225dt8knz8kp8cv3w4acc4ad08kq9apuz259u6fij25al8kp7cv066fkj8kneapv14ac3cv0t2582cv0z4aii4acpapur8knhaq01apvh4ahg6fhj25ai6flraq054ahf8kt78kri4acxcuzo2579apv6apx1apuiapvq257u4actapyu4air4aip4ag38kn5cv19apyc4aiq6fmp4agw4afu8knoapw525dp4aig6fl6apzcaq0d4acn8kqn4ahjaptwapwkcv2e25by6fn325b36fkkapzm8knqapuoapve25apapw4257ecuzu257lapz2apv0cuzk6fj64acr256q8krx6fhiapt8256l6fmhapxo25boapukapvk2571apzl6fmm4aejapusapxr25bxapvj6fl5cv0q4abm25ce25d58ksgcv2fcv0fcuz0cv26cuyx6fm3apvy256y25a96fmj25ca4agk6fhl4ae26fj925a16fkf8kpb6fi26fl18ko4cuz2apy34ahyapwrcv3o25cb4ai96fiy6fm08knf4aincv2ycv1vapy5257oapyjcv3mapt3cuzl4ahhaq096fik6fi3255z6fn125btapxz6flb4adt6fjaapxu8kojaq0625806fi84agecuz7cv3e6fjy8kpe4adi6fk56flk25ch25d28krn25cvapwv4ah98kptcv3xcuyr4agnapz6apwz4ah16fid8kqm2564apydcv2v6fkl258z6fk06fhecv1s4ac9apy44acqaptp8kr125c44aef25b64ai04ah34ahwapx44ac8258i8kodapy94af5apvf4ag6apylapts8kq14adb8ksoapz08kpi4aed6fjm4aeu4adz8kp4aq0eapyq25946fju8ksh257a4add4agvapvaapu9256o4ag98kp3cv05apsy8kqtaptmcv09apwc4aeh4ae6258s256b8kqz25bq25abapteapt56fhr25d625ag4agqapz36fmc25b4apxx25cq4aem8krj6fiz4afk6fhz6fn0aptcapxn25cw25668krm256m4adg6fl06fis25e4apvp257m6fibapto8kt56fkocv1j256p4ai26fmu4afnapy16fk7259dapxf8kohapw3258x4afs8ko025ct8kny258f25e28kp0aptjapwi6fme4adaapy025dcaq0iaptg6fjo25602563aq04258ucuz4apub4acbapw08kqy25dvapxhapzg25bj8krkapt28ko9cv2bapxkapyp8knvapvgapw8cv10apzb8kphapxvapx04abl4ae98krl8kr78kpsapwlcuyq8ksiapv3apzr4af86fip8kro25a06fl84aik4ad44ai425dj8ksz8kt825dyapv94agg25db6fiqaptl4aho259z257rapyx4acd25c68kol4ac225cy8ktd6fkz4ahk4ac04ag0apth8kp5aptq256n259sapym6fk8cv0y6fl46fjdaptkcv1f4aec25b1256x25678krtapud4af1255v6fkh6fkn259125c825aj4aek6fm425du8kte257k8krc8kst25aa8krqapz725bd8koe4ahscv218kpzapz58kt3apxq4ah4cv112597apxp4ahz25dicv036fhg256fapw7apzv25an4ag84aet257q258j8koqapwycv17cv3s257n8kpccv20cv24apuh25656flf8kp1apyb8knccv1yapwm25bhcv3i258dapztcuyy6fk44adx4afr6fl78ksf2581apu18ks6cv3ucuyw8kox8krr25aq4ads4acv25dg25az259v4agiapwaapvt25be6fjp6fmg25b9259p6fmn259rapu5apxs4aep8kqq25drapys8kt2apyw8krg4agy2590apwdapxi8ksc4aex4aga4ah625blcv0aapuc8kpj8kpx4afh258m25bn25b04adl8kpl4achcv2rcv0uapvr25a3cuzjapvd4ahmapttapy28knwcv2xapu28koc8kq7apxj25cd6figapwscuzh8kof4afeapzu25b76fl28kna4ah86fio8kpp8kt96fl3apujapx8cv004aczcuz325ak4aftapyk4adp25964aglapvn4agd8ksk6fiw6fmy25dn25d44agh2584256g4ae44aidcv2a256h4abw6fkd2595cv0o258yapue4agf8kp9cv3l25c94ahp25ddapux257hapul6fjk6fjz25a225dl4aij8kq3cv1rapvv8ks525dx25ax4afx8ks2259n258p6fhd8kr28kpf25df4ahbcv2n25ba25bv8ks04afc6fjrapunapyeapwn8kt4cv1l6fj26fht6fn46fmq6fkw6fkr8kpqcv168kqd6fjscv3v6fj58kqj259y25ds4ah56fn2apu7apy64af34ai78kry4acjapvccv156fho6fl98kntapu0apt0cuyzcv074aco25704ag425af8kta4ahuaptf25864acyapt66fjxaptb8krw8ko88kn7apyi8kp2cv0xapyzapvu25cnapx62562cuysapufcv0rapwfcv1x6flv6fjv6fmi8ks1apu8apyy25ck2588259x4aev4ae725cr25d84agmcv1uaq078kr06fmf8ktj25898kt16fla8knk256u4admcv2o6fm86fllcv3r8krbcv0icuyv8kqb25ae6flmapwt255u4aei8kthapwq6fhxcv0c6fim6flt4agu25bkapx2cuz98kqp4agr2585apx325cc4ahv4abq4aic25bcapu68kpu4afa6fka258t8kpk4ad6258acv2tapzn4acs4aci8kpwapxy4ad56fj44aibcv188kon8kov6fj025bp4aif255t25614afwcv2k8kpa257w6fmlcv2gcv0mapup4abn';
+  const dealAt = i => parseInt(DEALS.slice(i * 4, i * 4 + 4), 36);
+  const DEAL_COUNT = DEALS.length / 4;
+  const knownWin = new Set(Array.from({ length: DEAL_COUNT }, (_, i) => dealAt(i)));
+
+  // Work through the list from a random starting place, remembered on this device, so deals do not repeat.
+  function nextDeal() {
+    let i = NaN;
+    try { i = parseInt(localStorage.getItem('solitaire-next'), 10); } catch (err) { /* private browsing */ }
+    if (!(i >= 0)) i = Math.floor(Math.random() * DEAL_COUNT);
+    i %= DEAL_COUNT;
+    try { localStorage.setItem('solitaire-next', String(i + 1)); } catch (err) { /* private browsing */ }
+    return dealAt(i);
+  }
+
+  // A new game with the next winnable deal, or the same deal again when a number is given.
   function newGame(seed) {
     resetCheck();
-    dealNo = seed || (1 + Math.floor(Math.random() * 999999));
+    dealNo = seed || nextDeal();
     const deck = newDeck(dealNo), tab = [];
     for (let c = 0; c < 7; c++) {
       const col = deck.splice(0, c + 1);
@@ -723,12 +740,13 @@ button:disabled{color:var(--ink-soft); opacity:.55; cursor:default}
 
   function verdictLabel(res) {
     if (res === 'win') return 'Winnable';
-    if (res === 'none') return past.length === 0 ? 'No way to win this deal' : "Can't win from here";
+    if (res === 'none') return "Can't win from here";
     return "Couldn't tell";
   }
 
   checkBtn.addEventListener('click', () => {
     if (checkToken || !S) return;
+    if (S.moves === 0 && knownWin.has(dealNo)) { checkBtn.textContent = verdictLabel('win'); return; }
     const token = checkToken = {};
     checkBtn.disabled = true;
     checkBtn.textContent = 'Checking…';
