@@ -17,6 +17,7 @@
   --ink:#352c37;
   --ink-soft:#5d505c;
   --rose:#9d3352;
+  --plum:#694678;
   --mauve:#a28a9b;
   --line:#c3b0ba;
   --display:Georgia, "Times New Roman", serif;
@@ -181,6 +182,7 @@ button:disabled{color:var(--ink-soft); opacity:.55; cursor:default}
   cursor:grab;
 }
 .card.face.red{color:var(--rose)}
+.card.face.clubs{color:var(--plum)}
 @media (hover:hover){
   .card.face[data-src]:hover{
     box-shadow:
@@ -352,10 +354,10 @@ button:disabled{color:var(--ink-soft); opacity:.55; cursor:default}
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <defs>
-    <symbol id="s-spade" viewBox="0 0 100 100"><path d="M50 4C72 24 96 42 96 62C96 78 84 88 70 88C60 88 53 82 52 76L58 94H42L48 76C47 82 40 88 30 88C16 88 4 78 4 62C4 42 28 24 50 4Z"/></symbol>
+    <symbol id="s-spade" viewBox="0 0 100 100"><path d="M50 1C56 24 91 42 91 65C91 78 82 85 72 85C63 85 56 81 53 74C54 84 58 91 65 96H35C42 91 46 84 47 74C44 81 37 85 28 85C18 85 9 78 9 65C9 42 44 24 50 1Z"/></symbol>
     <symbol id="s-heart" viewBox="0 0 100 100"><path d="M50 88C20 65 4 48 4 30C4 14 16 4 30 4C40 4 47 10 50 18C53 10 60 4 70 4C84 4 96 14 96 30C96 48 80 65 50 88Z"/></symbol>
     <symbol id="s-diamond" viewBox="0 0 100 100"><path d="M50 2Q65 29 87 50Q65 71 50 98Q35 71 13 50Q35 29 50 2Z"/></symbol>
-    <symbol id="s-club" viewBox="0 0 100 100"><circle cx="50" cy="30" r="22"/><circle cx="28" cy="60" r="22"/><circle cx="72" cy="60" r="22"/><path d="M45 52h10l9 42H36z"/></symbol>
+    <symbol id="s-club" viewBox="0 0 100 100"><circle cx="50" cy="23" r="20"/><circle cx="24" cy="60" r="20"/><circle cx="76" cy="60" r="20"/><path d="M44 38H56C54 46 57 52 62 55V63C56 61 53 63 53 68C54 81 58 90 65 96H35C42 90 46 81 47 68C47 63 44 61 38 63V55C43 52 46 46 44 38Z"/></symbol>
     <symbol id="s-bloom" viewBox="-40 -40 80 80"><path transform="rotate(0)" d="M0-4C-17-12-17-33 0-35C17-33 17-12 0-4Z"/><path transform="rotate(72)" d="M0-4C-17-12-17-33 0-35C17-33 17-12 0-4Z"/><path transform="rotate(144)" d="M0-4C-17-12-17-33 0-35C17-33 17-12 0-4Z"/><path transform="rotate(216)" d="M0-4C-17-12-17-33 0-35C17-33 17-12 0-4Z"/><path transform="rotate(288)" d="M0-4C-17-12-17-33 0-35C17-33 17-12 0-4Z"/></symbol>
   </defs>
 </svg>
@@ -803,7 +805,7 @@ button:disabled{color:var(--ink-soft); opacity:.55; cursor:default}
   function cardEl(c) {
     const el = document.createElement('div');
     if (!c.up) { el.className = 'card back'; return el; }
-    el.className = 'card face ' + (isRed(c.s) ? 'red' : 'blk');
+    el.className = `card face ${isRed(c.s) ? 'red' : 'blk'} ${c.s}`;
     el.innerHTML = faceHTML(c);
     return el;
   }
