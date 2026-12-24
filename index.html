@@ -474,8 +474,8 @@ button:disabled{opacity:.42; cursor:default; box-shadow:none}
   const DOWN = 0.15, UP = 0.3;                       // stack offsets, in card widths
   const RECYCLE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M19.5 4.5v4h-4"/></svg>';
   const CHECK_LABEL = 'Winnable?';
-  const CHECK_CAP = 100000;                          // states the background search may visit
-  const SYNC_CAP = 30000;                            // smaller limit if workers are unavailable
+  const CHECK_CAP = 400000;                          // states the background search may visit
+  const SYNC_CAP = 60000;                            // smaller limit if workers are unavailable
   const isRed = s => s === 'hearts' || s === 'diamonds';
   const $ = id => document.getElementById(id);
 
@@ -641,149 +641,145 @@ button:disabled{opacity:.42; cursor:default; box-shadow:none}
   // ---------- winnable check ----------
 
   // Self-contained (no outer variables), so it can run in a Web Worker.
-  // Returns 'win', 'none' (every line was searched: no way to win) or 'cap' (stopped early, no verdict).
-  // A card goes home straight away only when that can never hurt (see safe()), which keeps the search small.
+  // Returns 'win' (a full line of play was found), 'none' (every line was searched) or 'cap' (no verdict).
+  // Piles are strings, one character per card: code 1-52 face down, 65-116 face up.
+  // The stock is written in the order it will be turned, so a turn just moves three characters to the waste.
   function solveDeal(start, cap) {
     const SUIT = { spades: 0, hearts: 1, diamonds: 2, clubs: 3 };
-    const NAME = ['spades', 'hearts', 'diamonds', 'clubs'];
-    const RED = [false, true, true, false];
-    const seen = new Set();
-    let capped = false;
+    const idAt = (pile, i) => (pile.charCodeAt(i) & 63) - 1;
+    const suitOf = id => (id / 13) | 0;
+    const rankOf = id => id % 13 + 1;
+    const red = id => id >= 13 && id < 39;
+    const isUp = (pile, i) => pile.charCodeAt(i) > 64;
+    const encode = (c, up) => String.fromCharCode(SUIT[c.s] * 13 + c.r + (up ? 64 : 0));
+    const flipTop = pile => (pile && !isUp(pile, pile.length - 1)
+      ? pile.slice(0, -1) + String.fromCharCode(pile.charCodeAt(pile.length - 1) + 64) : pile);
 
-    const flip = col => {
-      if (!col.length || col[col.length - 1].up) return col;
-      const c = col.slice(), t = c[c.length - 1];
-      c[c.length - 1] = { s: t.s, r: t.r, up: true };
-      return c;
+    const first = {
+      tab: start.tab.map(col => col.map(c => encode(c, c.up)).join('')),
+      found: start.found.slice(),
+      waste: start.waste.map(c => encode(c, true)).join(''),
+      stock: start.stock.slice().reverse().map(c => encode(c, true)).join('')
     };
-    const code = c => 256 + SUIT[c.s] * 13 + c.r - 1;
+
+    // Positions that differ only in column order, or in how far through a normal pass the stock is,
+    // allow the same play, so they share a key. Cards not listed are home.
     const keyOf = st => {
-      let k = '';
-      for (const col of st.tab) {
-        for (const c of col) k += String.fromCharCode(code(c) + (c.up ? 52 : 0));
-        k += '|';
-      }
-      k += '#';
-      for (const c of st.stock) k += String.fromCharCode(code(c));
-      k += '#';
-      for (const c of st.waste) k += String.fromCharCode(code(c));
-      return k + '#' + st.found.join(',');
+      const regular = st.waste.length % 3 === 0 || !st.stock;
+      return st.tab.slice().sort().join('\0') + '|' + (regular ? 0 : st.waste.length) + st.waste + st.stock;
     };
 
-    // Safe: next in its suit, and no card of the other colour still needs it to sit on.
-    // Aces and 2s are always safe; higher cards need both opposite-colour suits level with r-1.
-    const safe = (st, c) => {
-      const si = SUIT[c.s];
-      if (st.found[si] !== c.r - 1) return false;
-      if (c.r <= 2) return true;
-      const opp = RED[si] ? [0, 3] : [1, 2];
-      return st.found[opp[0]] >= c.r - 1 && st.found[opp[1]] >= c.r - 1;
+    // Sending this column card home can never hurt: every card that could ever need to sit on it,
+    // directly or further down a run, is home already. Not used for the waste, because taking a
+    // waste card changes which cards the next turns of three show.
+    const safe = (found, id) => {
+      const r = rankOf(id), s = suitOf(id);
+      if (r <= 2) return true;
+      const opposite = red(id) ? [0, 3] : [1, 2];
+      return found[opposite[0]] >= r - 1 && found[opposite[1]] >= r - 1 && found[3 - s] >= r - 2;
     };
 
-    const toFoundation = (st, p) => {
-      const tab = st.tab.slice(), found = st.found.slice();
-      found[SUIT[p.card.s]]++;
-      let waste = st.waste;
-      if (p.from === 'w') waste = st.waste.slice(0, -1);
-      else tab[p.col] = flip(st.tab[p.col].slice(0, p.idx));
-      return { stock: st.stock, waste, found, tab };
-    };
+    const movesFrom = (st, jitter) => {
+      const { tab, found } = st, out = [], empty = tab.indexOf('');
+      const goesHome = id => found[suitOf(id)] === rankOf(id) - 1;
+      const fits = (id, j) => {
+        const pile = tab[j];
+        if (!pile) return j === empty && rankOf(id) === 13;
+        const top = idAt(pile, pile.length - 1);
+        return rankOf(top) === rankOf(id) + 1 && red(top) !== red(id);
+      };
+      const add = (score, m) => { m.score = score + jitter(); out.push(m); };
 
-    const toTab = (st, p, j) => {
-      const tab = st.tab.slice(), found = st.found.slice();
-      let waste = st.waste;
-      if (p.from === 'w') waste = st.waste.slice(0, -1);
-      else if (p.from === 'f') found[p.si]--;
-      else tab[p.col] = flip(st.tab[p.col].slice(0, p.idx));
-      tab[j] = st.tab[j].concat(p.run);
-      return { stock: st.stock, waste, found, tab };
-    };
-
-    const draw = st => {
-      if (st.stock.length) {
-        const stock = st.stock.slice(), waste = st.waste.slice();
-        for (let k = 0; k < 3 && stock.length; k++) {
-          const c = stock.pop();
-          waste.push({ s: c.s, r: c.r, up: true });
-        }
-        return { stock, waste, found: st.found, tab: st.tab };
-      }
-      const stock = st.waste.slice().reverse().map(c => ({ s: c.s, r: c.r, up: false }));
-      return { stock, waste: [], found: st.found, tab: st.tab };
-    };
-
-    const successors = st => {
-      const out = [], tab = st.tab, found = st.found;
-      const picks = [];
-      if (st.waste.length) {
-        const c = st.waste[st.waste.length - 1];
-        picks.push({ from: 'w', card: c, run: [c] });
-      }
       for (let i = 0; i < 7; i++) {
-        const col = tab[i];
-        for (let k = 0; k < col.length; k++) {
-          if (!col[k].up) continue;
-          let ok = true;
-          for (let j = k; j < col.length - 1; j++) {
-            const a = col[j], b = col[j + 1];
-            if (!b.up || a.r !== b.r + 1 || RED[SUIT[a.s]] === RED[SUIT[b.s]]) { ok = false; break; }
+        const pile = tab[i], last = pile.length - 1;
+        if (last < 0) continue;
+        const top = idAt(pile, last);
+        if (goesHome(top)) {
+          const m = { from: 't', col: i, idx: last, to: -1 };
+          if (safe(found, top)) return [m];
+          add(last > 0 && !isUp(pile, last - 1) ? 100 : 50, m);
+        }
+        for (let k = last; k >= 0 && isUp(pile, k); k--) {
+          const id = idAt(pile, k);
+          if (k < last) {
+            const below = idAt(pile, k + 1);
+            if (rankOf(id) !== rankOf(below) + 1 || red(id) === red(below)) break;
           }
-          if (ok) picks.push({ from: 't', col: i, idx: k, card: col[k], run: col.slice(k) });
-        }
-      }
-      for (let si = 0; si < 4; si++) {
-        if (found[si] > 0) {
-          const c = { s: NAME[si], r: found[si], up: true };
-          picks.push({ from: 'f', si, card: c, run: [c] });
-        }
-      }
-
-      // A safe card goes home at once: that move never costs a win, so nothing else is tried.
-      for (const p of picks) {
-        if (p.from !== 'f' && p.run.length === 1 && safe(st, p.card)) return [toFoundation(st, p)];
-      }
-      for (const p of picks) {
-        if (p.from !== 'f' && p.run.length === 1 && found[SUIT[p.card.s]] === p.card.r - 1) out.push(toFoundation(st, p));
-      }
-      for (const p of picks) {
-        const f = p.card;
-        for (let j = 0; j < 7; j++) {
-          if (p.from === 't' && p.col === j) continue;
-          const col = tab[j];
-          if (!col.length) {
-            if (f.r === 13 && !(p.from === 't' && p.idx === 0)) out.push(toTab(st, p, j));
-          } else {
-            const top = col[col.length - 1];
-            if (top.up && top.r === f.r + 1 && RED[SUIT[top.s]] !== RED[SUIT[f.s]]) out.push(toTab(st, p, j));
+          for (let j = 0; j < 7; j++) {
+            if (j === i || !fits(id, j) || (k === 0 && !tab[j])) continue;
+            const score = k === 0 ? 25 : !isUp(pile, k - 1) ? 80 : goesHome(idAt(pile, k - 1)) ? 45 : 10;
+            add(score, { from: 't', col: i, idx: k, to: j });
           }
         }
       }
-      if (st.stock.length || st.waste.length) out.push(draw(st));
-      return out;
+
+      // Every waste card that turning (and re-turning) the stock can bring to the top.
+      let waste = st.waste, stock = st.stock;
+      const passed = new Set();
+      while ((waste || stock) && !passed.has(stock.length)) {
+        passed.add(stock.length);
+        if (waste) {
+          const id = idAt(waste, waste.length - 1);
+          if (goesHome(id)) add(55, { from: 'w', waste, stock, to: -1 });
+          for (let j = 0; j < 7; j++) if (fits(id, j)) add(30, { from: 'w', waste, stock, to: j });
+        }
+        if (stock) { waste += stock.slice(0, 3); stock = stock.slice(3); }
+        else { stock = waste; waste = ''; }
+      }
+
+      // Bringing a card back from home is legal and occasionally needed. An Ace never is.
+      for (let s = 0; s < 4; s++) {
+        if (found[s] < 2) continue;
+        for (let j = 0; j < 7; j++) if (fits(s * 13 + found[s] - 1, j)) add(1, { from: 'f', suit: s, to: j });
+      }
+      return out.sort((a, b) => b.score - a.score);
     };
 
-    // Depth-first search with an explicit stack, so long draw cycles cannot overflow the call stack.
-    const frames = [];
-    const enter = st => {
-      if (st.found[0] + st.found[1] + st.found[2] + st.found[3] === 52) return true;
-      const k = keyOf(st);
-      if (seen.has(k)) return false;
-      if (seen.size >= cap) { capped = true; return false; }
-      seen.add(k);
-      frames.push({ next: successors(st), i: 0 });
-      return false;
-    };
-    try {
-      if (enter(start)) return 'win';
-      while (frames.length && !capped) {
-        const f = frames[frames.length - 1];
-        if (f.i >= f.next.length) { frames.pop(); continue; }
-        if (enter(f.next[f.i++])) return 'win';
+    const play = (st, m) => {
+      const tab = st.tab.slice(), found = st.found.slice();
+      let waste = st.waste, stock = st.stock, run;
+      if (m.from === 'w') {
+        run = m.waste.slice(-1); waste = m.waste.slice(0, -1); stock = m.stock;
+      } else if (m.from === 't') {
+        run = tab[m.col].slice(m.idx); tab[m.col] = flipTop(tab[m.col].slice(0, m.idx));
+      } else {
+        run = String.fromCharCode(m.suit * 13 + found[m.suit] + 64); found[m.suit]--;
       }
-    } catch (err) {
-      return 'cap';
+      if (m.to < 0) found[suitOf(idAt(run, 0))]++;
+      else tab[m.to] += run;
+      return { tab, found, waste, stock };
+    };
+
+    // Depth-first search with its own stack, visiting at most `limit` positions.
+    const search = (limit, jitter) => {
+      const seen = new Set(), line = [];
+      const enter = st => {
+        const key = keyOf(st);
+        if (seen.has(key)) return;
+        seen.add(key);
+        line.push({ st, moves: movesFrom(st, jitter), i: 0 });
+      };
+      enter(first);
+      while (line.length) {
+        const at = line[line.length - 1];
+        if (at.st.found[0] + at.st.found[1] + at.st.found[2] + at.st.found[3] === 52) return 'win';
+        if (at.i >= at.moves.length) { line.pop(); continue; }
+        if (seen.size >= limit) return 'cap';
+        enter(play(at.st, at.moves[at.i++]));
+      }
+      return 'none';
+    };
+
+    // Several short searches that try moves in different orders find most wins quickly.
+    // One long search then uses what is left of the limit.
+    let seed = 1;
+    const noise = () => { seed = (seed * 48271) % 2147483647; return seed / 2147483647 * 40; };
+    const tries = 10, short = Math.floor(cap * 0.04);
+    for (let t = 0; t < tries; t++) {
+      const res = search(short, t ? noise : () => 0);
+      if (res !== 'cap') return res;
     }
-    return capped ? 'cap' : 'none';
+    return search(cap - tries * short, () => 0);
   }
 
   function resetCheck() {
