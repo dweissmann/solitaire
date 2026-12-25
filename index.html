@@ -20,7 +20,9 @@
   --ink:#352c37;
   --ink-soft:#5d505c;
   --rose:#9d3352;
-  --plum:#57467c;
+  --red:#c9274b;    /* hearts and diamonds */
+  --black:#1f1823;  /* spades */
+  --plum:#433066;   /* clubs */
   --mauve:#a28a9b;
   --line:#c3b0ba;
   --display:Georgia, "Times New Roman", serif;
@@ -178,13 +180,13 @@ button:disabled{color:var(--ink-soft); opacity:.55; cursor:default}
 .card svg{display:block; fill:currentColor; pointer-events:none}
 .card.face{
   background:var(--porcelain);
-  color:var(--ink);
+  color:var(--black);
   box-shadow:
     0 0 0 1px rgba(100,76,92,.38),
     0 calc(var(--cw) * .02) calc(var(--cw) * .06) rgba(80,60,72,.13);
   cursor:grab;
 }
-.card.face.red{color:var(--rose)}
+.card.face.red{color:var(--red)}
 .card.face.clubs{color:var(--plum)}
 @media (hover:hover){
   .card.face[data-src]:hover{
